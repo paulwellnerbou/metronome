@@ -17,7 +17,7 @@ const AHEAD = 0.3;
 // have been. Anything longer is a break: a frozen tab, a locked phone.
 const BREAK = 2;
 const LEAD_IN = 0.1;      // a fresh context needs a moment before its clock is steady
-const HEADROOM = 0.85;    // kick and hi-hat land together; keep their sum under full scale
+const HEADROOM = 0.82;    // kick and hi-hat land together; keep their sum under full scale
 const DUCK = 0.008;
 const LAST_CALL = 0.03;   // how close the first beat may come before it plays whatever is ready
 const EXTRAPOLATE = 0.1;  // how far clock() may run on past the audio's last report
