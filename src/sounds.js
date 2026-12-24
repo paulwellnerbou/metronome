@@ -23,11 +23,19 @@ function noiseBuffer(ctx) {
   return noise;
 }
 
-function hitEnvelope(ctx, dest, time, peak, decay) {
+// A gain is 1 until its first event, and rounding can start a source one sample
+// before that: noise would get through at full level, as a tick.
+function quietGain(ctx) {
   const gain = ctx.createGain();
+  gain.gain.value = SILENT;
+  return gain;
+}
+
+function hitEnvelope(ctx, dest, time, peak, decay) {
+  const gain = quietGain(ctx);
   gain.gain.setValueAtTime(SILENT, time);
   gain.gain.linearRampToValueAtTime(peak, time + ATTACK);
-  gain.gain.exponentialRampToValueAtTime(SILENT, time + ATTACK + decay);
+  gain.gain.exponentialRampToValueAtTime(Math.sign(peak) * SILENT, time + ATTACK + decay);
   gain.connect(dest);
   return gain;
 }
@@ -94,9 +102,11 @@ function synthKick(ctx, dest, time, level) {
   tone(ctx, dest, time, { freq: 52, peak: 0.36 * level, decay: 0.42 });
   burst(ctx, dest, time, { filter: 'bandpass', freq: 2600, peak: 0.1 * level, decay: 0.007 });
 }
+// The skin starts downwards, against the kick's first push: in step, the two add
+// up to half as much again.
 function synthSnare(ctx, dest, time, level) {
   burst(ctx, dest, time, { filter: 'highpass', freq: 1500, peak: 0.5 * level, decay: 0.15 });
-  tone(ctx, dest, time, { freq: 215, to: 160, type: 'triangle', peak: 0.4 * level, decay: 0.09 });
+  tone(ctx, dest, time, { freq: 215, to: 160, type: 'triangle', peak: -0.4 * level, decay: 0.09 });
 }
 function synthHat(ctx, dest, time, level) {
   burst(ctx, dest, time, { filter: 'highpass', freq: 7600, peak: 0.34 * level, decay: 0.04 });
@@ -112,7 +122,7 @@ function shake(ctx, dest, time, { freq, swell, peak, decay }) {
   shape.type = 'bandpass';
   shape.frequency.value = freq;
   shape.Q.value = 0.9;
-  const gain = ctx.createGain();
+  const gain = quietGain(ctx);
   gain.gain.setValueAtTime(SILENT, start);
   gain.gain.exponentialRampToValueAtTime(peak, Math.max(time, start + ATTACK));
   gain.gain.exponentialRampToValueAtTime(SILENT, Math.max(time, start + ATTACK) + decay);
@@ -136,13 +146,14 @@ function synthShakerBack(ctx, dest, time, level) {
 // don't reliably strip, and every hit would land late. Until a hit has arrived
 // and decoded, or if it never does, its synthesized drum plays. `gain` brings
 // each recording level with the synthesized drum it stands in for; `lead` is
-// how far into the recording its hit comes, and it starts that much early.
+// how far into the recording its hit comes, and it starts that much early. A
+// negative gain turns a recording over, so that it doesn't peak with the kick.
 const SAMPLES = {
   kick: { file: 'kick.wav', gain: 1, synth: synthKick },
-  snare: { file: 'snare.wav', gain: 0.45, synth: synthSnare },
+  snare: { file: 'snare.wav', gain: -0.45, synth: synthSnare },
   hat: { file: 'hat.wav', gain: 0.46, synth: synthHat },
-  shaker: { file: 'shaker.wav', gain: 0.4, lead: 0.005, synth: synthShaker },
-  shakerBack: { file: 'shaker-back.wav', gain: 0.4, lead: 0.016, synth: synthShakerBack },
+  shaker: { file: 'shaker.wav', gain: -0.4, lead: 0.005, synth: synthShaker },
+  shakerBack: { file: 'shaker-back.wav', gain: -0.4, lead: 0.016, synth: synthShakerBack },
 };
 const IDS = Object.keys(SAMPLES);
 const buffers = {};
@@ -200,18 +211,41 @@ function clave(ctx, dest, time, freq, level) {
   burst(ctx, dest, time, { filter: 'bandpass', freq: freq * 1.5, q: 2, peak: 0.25 * level, decay: 0.006 });
 }
 
+// How much of full scale each instrument takes at level 1 in a step with a kick or
+// a snare; without one there is room for the rest. Mostly noise, they add up by
+// power; past full scale the whole step comes down together, which keeps its
+// balance. Fitted to measured peaks, with room for the last kick's tail.
+const SYNTH_PEAKS = { kick: 1, snare: 1.1, hat: 0.6, shaker: 0.5, shakerBack: 0.5, clave: 1.9 };
+const PEAKS = { kick: 0.83, snare: 0.38, hat: 0.3, shaker: 0.38, shakerBack: 0.38, clave: 1.14 };
+
+// levels: instrument -> level, for everything that hits on this step.
+function playKit(ctx, dest, time, step, levels) {
+  const kit = kitFor(step);
+  const hits = Object.entries(levels).filter(([, level]) => level);
+  const synthesised = step.electronic || !IDS.every((id) => buffers[id]);
+  const peaks = synthesised ? SYNTH_PEAKS : PEAKS;
+  const sum = Math.hypot(...hits.map(([id, level]) => peaks[id] * level));
+  const room = levels.kick || levels.snare ? 1 / Math.max(1, sum) : 1;
+  hits.forEach(([id, level]) => {
+    if (id === 'clave') clave(ctx, dest, time, 2480, level * room);
+    else kit[id](ctx, dest, time, level * room);
+  });
+}
+
 // A rhythm's kit: bit i of a step's hits is INSTRUMENTS[i] of groove.js.
 function kitHits(ctx, dest, time, step) {
-  const { kick, snare, hat, shaker, shakerBack } = kitFor(step);
   const [kickOn, snareOn, hatOn, claveOn, shakerOn] = [1, 2, 4, 8, 16].map((b) => step.hits & b);
-  if (kickOn) kick(ctx, dest, time, 1);
-  if (snareOn) snare(ctx, dest, time, 0.9);
-  // the same balance the kit keeps on its own: down under a drum, the off-beats
-  // below the beats
-  if (hatOn) hat(ctx, dest, time, kickOn || snareOn ? 0.5 : step.offbeat ? 0.7 : 1);
-  if (claveOn) clave(ctx, dest, time, 2480, kickOn || snareOn ? 0.45 : 0.6);
-  // away on the even eighths, back on the odd ones, as the hand goes
-  if (shakerOn) (step.backstroke ? shakerBack : shaker)(ctx, dest, time, step.offbeat ? 0.75 : 1);
+  const drumOn = kickOn || snareOn;
+  playKit(ctx, dest, time, step, {
+    kick: kickOn && 1,
+    snare: snareOn && 0.9,
+    // the same balance the kit keeps on its own: down under a drum, the off-beats
+    // below the beats
+    hat: hatOn && (drumOn ? 0.5 : step.offbeat ? 0.7 : 1),
+    clave: claveOn && (drumOn ? 0.45 : 0.6),
+    // away on the even eighths, back on the odd ones, as the hand goes
+    [step.backstroke ? 'shakerBack' : 'shaker']: shakerOn && (step.offbeat ? 0.75 : 1),
+  });
 }
 
 // The off-beat eighths sit under the beats, never level with them.
@@ -220,38 +254,39 @@ const OFFBEAT = 0.4;
 const VOICES = {
   click(ctx, dest, time, step) {
     if (step.offbeat) tic(ctx, dest, time, OFFBEAT);
-    else if (step.role === 'A') toc(ctx, dest, time, 1);
+    else if (step.role === 'A') toc(ctx, dest, time, 0.97);
     // in an eighth-note meter the group starts are the pulse you count along to
     else tic(ctx, dest, time, step.role === 'a' && step.unit === 8 ? 1 : 0.8);
   },
 
   drums(ctx, dest, time, step) {
     if (step.hits !== undefined) { kitHits(ctx, dest, time, step); return; }
-    const kit = kitFor(step);
-    const { kick, snare } = kit;
     // The shaker in the hi-hat's place, but at its own levels: the drums don't
     // mask it, so it is not kept down under them; the beat leads the eighths.
     const weak = step.offbeat || (step.unit === 8 && step.role === '.');
-    const hat = step.shaker
-      ? (c, d, t) => (step.backstroke ? kit.shakerBack : kit.shaker)(c, d, t, weak ? 0.75 : 1)
-      : kit.hat;
-    if (step.offbeat) { hat(ctx, dest, time, 0.7); return; }
+    const eighth = (level) => (step.shaker
+      ? { [step.backstroke ? 'shakerBack' : 'shaker']: weak ? 0.75 : 1 }
+      : { hat: level });
+    const play = (levels) => playKit(ctx, dest, time, step, levels);
+    if (step.offbeat) { play(eighth(0.7)); return; }
     // The kick is the one, and only the one: a second kick inside the bar
     // (beat 3 of 4/4) makes the bar sound half as long as it is.
     if (step.unit === 8) {
       // Eighth-note meters: the snare answers from each later group and the
       // hi-hat carries every eighth, so 6/8 and 12/8 come out as the shuffle
       // they are instead of a snare on every weak eighth.
-      hat(ctx, dest, time, step.role === '.' ? 1 : 0.5);
-      if (step.role === 'A') kick(ctx, dest, time, 1);
-      else if (step.role === 'a') snare(ctx, dest, time, 0.85);
+      play({
+        ...eighth(step.role === '.' ? 1 : 0.5),
+        kick: step.role === 'A' && 1,
+        snare: step.role === 'a' && 0.85,
+      });
       return;
     }
-    // on a beat the hat sits under a drum that masks it anyway; kept down, the
-    // pair stays below full scale (snare and hat are both noise, and add up)
-    if (step.eighths) hat(ctx, dest, time, 0.5);
-    if (step.role === 'A') kick(ctx, dest, time, 1);
-    else snare(ctx, dest, time, 0.9);
+    play({
+      // on a beat the hat sits under a drum that masks it anyway
+      ...(step.eighths && eighth(0.5)),
+      ...(step.role === 'A' ? { kick: 1 } : { snare: 0.9 }),
+    });
   },
 
   // Every voice marks the one the same way — with its LOW sound, as the click's
