@@ -148,11 +148,10 @@ function synthShakerBack(ctx, dest, time, level) {
 // each recording level with the synthesized drum it stands in for; `lead` is
 // how far into the recording its hit comes, and it starts that much early. A
 // negative gain turns a recording over, so that it doesn't peak with the kick.
-// The kick's recording is nearly all beater: `bass` lifts its lowest notes, in
-// dB, and `body` multiplies what follows the attack, which is louder without a
-// higher peak. It ends before the next eighth at 300 BPM, swung, can add to it.
+// A phone's speaker plays hardly any bass, so the kick's file has the knock of
+// its beater raised: +9 dB around 450 Hz (Q 0.8), then a 4 dB shelf above 900 Hz.
 const SAMPLES = {
-  kick: { file: 'kick.wav', gain: 0.85, bass: 6, body: 3.3, synth: synthKick },
+  kick: { file: 'kick.wav', gain: 1.16, synth: synthKick },
   snare: { file: 'snare.wav', gain: -0.45, synth: synthSnare },
   hat: { file: 'hat.wav', gain: 0.46, synth: synthHat },
   shaker: { file: 'shaker.wav', gain: -0.4, lead: 0.005, synth: synthShaker },
@@ -188,7 +187,7 @@ export function decodeSamples(ctx) {
 }
 
 function drum(id) {
-  const { gain, bass, body, lead = 0, synth } = SAMPLES[id];
+  const { gain, lead = 0, synth } = SAMPLES[id];
   return (ctx, dest, time, level) => {
     const buffer = buffers[id];
     if (!buffer) { synth(ctx, dest, time, level); return; }
@@ -196,22 +195,7 @@ function drum(id) {
     src.buffer = buffer;
     const amp = ctx.createGain();
     amp.gain.value = gain * level;
-    if (bass) {
-      const low = ctx.createBiquadFilter();
-      low.type = 'peaking';
-      low.frequency.value = 65;
-      low.Q.value = 1;
-      low.gain.value = bass;
-      src.connect(low);
-      low.connect(amp);
-    } else src.connect(amp);
-    if (body) {
-      const peak = gain * level;
-      amp.gain.setValueAtTime(peak, time + 0.014);
-      amp.gain.linearRampToValueAtTime(peak * body, time + 0.024);
-      amp.gain.setValueAtTime(peak * body, time + 0.05);
-      amp.gain.linearRampToValueAtTime(peak, time + 0.065);
-    }
+    src.connect(amp);
     amp.connect(dest);
     // too late to start early: skip into the recording instead, hit still on time
     const now = ctx.currentTime;
