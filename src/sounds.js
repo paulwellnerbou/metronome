@@ -112,6 +112,13 @@ function synthHat(ctx, dest, time, level) {
   burst(ctx, dest, time, { filter: 'highpass', freq: 7600, peak: 0.34 * level, decay: 0.04 });
 }
 
+// Wood on the rim: two short, clashing tones and the tap of the stick.
+function synthStick(ctx, dest, time, level) {
+  tone(ctx, dest, time, { freq: 1700, type: 'triangle', peak: 0.66 * level, decay: 0.035 });
+  tone(ctx, dest, time, { freq: 480, type: 'triangle', peak: -0.48 * level, decay: 0.045 });
+  burst(ctx, dest, time, { filter: 'bandpass', freq: 3200, q: 1, peak: 0.4 * level, decay: 0.01 });
+}
+
 // A shaker's beads roll before they hit the end of the egg: the noise swells
 // in, and the swell starts early so that the hit, not the roll, is on time.
 function shake(ctx, dest, time, { freq, swell, peak, decay }) {
@@ -140,8 +147,9 @@ function synthShakerBack(ctx, dest, time, level) {
   shake(ctx, dest, time, { freq: 5200, swell: 0.035, peak: 0.36 * level, decay: 0.06 });
 }
 
-// The drum kit's recorded hits, one per drum, from SM Drums, and the shaker's
-// two strokes from the Versilian Community Sample Library (both public domain).
+// The drum kit's recorded hits, one per drum, from SM Drums, the shaker's two
+// strokes from the Versilian Community Sample Library and the cross-stick from
+// Virtuosity Drums (all public domain).
 // WAV, not a compressed format: those start with encoder padding that browsers
 // don't reliably strip, and every hit would land late. Until a hit has arrived
 // and decoded, or if it never does, its synthesized drum plays. `gain` brings
@@ -154,6 +162,8 @@ const SAMPLES = {
   kick: { file: 'kick.wav', gain: 1.16, synth: synthKick },
   snare: { file: 'snare.wav', gain: -0.45, synth: synthSnare },
   hat: { file: 'hat.wav', gain: 0.46, synth: synthHat },
+  // played softly, and kept a little under the snare
+  stick: { file: 'cross-stick.wav', gain: -0.46, synth: synthStick },
   shaker: { file: 'shaker.wav', gain: -0.4, lead: 0.005, synth: synthShaker },
   shakerBack: { file: 'shaker-back.wav', gain: -0.4, lead: 0.016, synth: synthShakerBack },
 };
@@ -213,12 +223,12 @@ function clave(ctx, dest, time, freq, level) {
   burst(ctx, dest, time, { filter: 'bandpass', freq: freq * 1.5, q: 2, peak: 0.25 * level, decay: 0.006 });
 }
 
-// How much of full scale each instrument takes at level 1 in a step with a kick or
-// a snare; without one there is room for the rest. Mostly noise, they add up by
-// power; past full scale the whole step comes down together, which keeps its
-// balance. Fitted to measured peaks, with room for the last kick's tail.
-const SYNTH_PEAKS = { kick: 1, snare: 1.1, hat: 0.6, shaker: 0.5, shakerBack: 0.5, clave: 1.9 };
-const PEAKS = { kick: 1, snare: 0.72, hat: 0.3, shaker: 0.38, shakerBack: 0.38, clave: 1.14 };
+// How much of full scale each instrument takes at level 1 in a step with a kick,
+// a snare or a cross-stick; without one there is room for the rest. Mostly noise,
+// they add up by power; past full scale the whole step comes down together, which
+// keeps its balance. Fitted to measured peaks, with room for the last kick's tail.
+const SYNTH_PEAKS = { kick: 1, snare: 1.1, hat: 0.6, shaker: 0.5, shakerBack: 0.5, clave: 1.9, stick: 1.7 };
+const PEAKS = { kick: 1, snare: 0.72, hat: 0.3, shaker: 0.38, shakerBack: 0.38, clave: 1.14, stick: 0.72 };
 
 // levels: instrument -> level, for everything that hits on this step.
 function playKit(ctx, dest, time, step, levels) {
@@ -227,7 +237,7 @@ function playKit(ctx, dest, time, step, levels) {
   const synthesised = step.electronic || !IDS.every((id) => buffers[id]);
   const peaks = synthesised ? SYNTH_PEAKS : PEAKS;
   const sum = Math.hypot(...hits.map(([id, level]) => peaks[id] * level));
-  const room = levels.kick || levels.snare ? 1 / Math.max(1, sum) : 1;
+  const room = levels.kick || levels.snare || levels.stick ? 1 / Math.max(1, sum) : 1;
   hits.forEach(([id, level]) => {
     if (id === 'clave') clave(ctx, dest, time, 2480, level * room);
     else kit[id](ctx, dest, time, level * room);
@@ -236,11 +246,12 @@ function playKit(ctx, dest, time, step, levels) {
 
 // A rhythm's kit: bit i of a step's hits is INSTRUMENTS[i] of groove.js.
 function kitHits(ctx, dest, time, step) {
-  const [kickOn, snareOn, hatOn, claveOn, shakerOn] = [1, 2, 4, 8, 16].map((b) => step.hits & b);
-  const drumOn = kickOn || snareOn;
+  const [kickOn, snareOn, hatOn, claveOn, shakerOn, stickOn] = [1, 2, 4, 8, 16, 32].map((b) => step.hits & b);
+  const drumOn = kickOn || snareOn || stickOn;
   playKit(ctx, dest, time, step, {
     kick: kickOn && 1,
     snare: snareOn && 0.9,
+    stick: stickOn && 0.9,
     // the same balance the kit keeps on its own: down under a drum, the off-beats
     // below the beats
     hat: hatOn && (drumOn ? 0.5 : step.offbeat ? 0.7 : 1),
