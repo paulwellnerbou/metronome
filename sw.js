@@ -23,6 +23,7 @@ const SHELL = [
   'sounds/hat.wav',
   'sounds/shaker.wav',
   'sounds/shaker-back.wav',
+  'sounds/cross-stick.wav',
   'manifest.webmanifest',
   'favicon.svg',
   'icons/icon-192.png',

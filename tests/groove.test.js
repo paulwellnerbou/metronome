@@ -45,7 +45,18 @@ test('a shaker row is added to a link only when it plays', () => {
   const text = encodeGroove(cells, sig);
   assert.equal(text, '1.80.2a.00.00.40');
   assert.deepEqual(decodeGroove(text, sig, 1), cells);
-  assert.equal(decodeGroove('1.80.2a.00.00.40.00', sig, 1), null);
+  assert.equal(decodeGroove('1.80.2a.00.00.40.00.00', sig, 1), null);
+});
+
+test('a cross-stick travels as the sixth row, as in the Tocotoc app, and older links still open', () => {
+  const sig = signature('4/4');
+  const cells = defaultGroove(sig, false, 1);
+  cells[3] |= 32;
+  assert.equal(encodeGroove(cells, sig), '1.80.2a.00.00.00.10');
+  assert.deepEqual(decodeGroove('1.80.2a.00.00.00.10', sig, 1), cells);
+  cells[3] = 0;
+  assert.deepEqual(decodeGroove('1.80.2a.00.00', sig, 1), cells);
+  assert.deepEqual(decodeGroove('1.80.2a.00.00.00', sig, 1), cells);
 });
 
 test('odd bar lengths round-trip through the hex padding', () => {

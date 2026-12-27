@@ -11,8 +11,10 @@ export const INSTRUMENTS = [
   { id: 'hat', label: 'Hi-hat' },
   { id: 'clave', label: 'Clave' },
   { id: 'shaker', label: 'Shaker' },
+  { id: 'stick', label: 'Cross-stick' },
 ];
-// Links from before the shaker carry four rows; a row left off is silent.
+// The first links carried four rows; a row left off is silent, so a new
+// instrument goes at the end.
 const ROWS_MIN = 4;
 const bit = (id) => 1 << INSTRUMENTS.findIndex((inst) => inst.id === id);
 const KICK = bit('kick');
@@ -51,7 +53,7 @@ export function resize(cells, length) {
   return Array.from({ length }, (_, i) => cells[i % cells.length] || 0);
 }
 
-// "P.k.s.h.c[.sh]": the shortest run of P bars the rhythm repeats, then one hex
+// "P.k.s.h.c[.sh[.st]]": the shortest run of P bars the rhythm repeats, then one hex
 // row per instrument over those bars, first slot in the highest bit. A one-bar
 // groove stays a short link however long the phrase is, and empty rows past the
 // first four are left off.

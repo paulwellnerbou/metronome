@@ -1247,7 +1247,7 @@ kbd {
 .rbar-copy:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brass-soft); }
 
 .rgrid {
-  --label: 54px; --beat-gap: 0px; --group-gap: 4px;
+  --label: 74px; --beat-gap: 0px; --group-gap: 4px;
   display: grid; gap: 4px 3px; align-items: center;
 }
 .rlabel { grid-column: 1; }
@@ -1286,7 +1286,7 @@ kbd {
   .rhythm-bars { padding: 6px 14px 14px; }
   .rhythm-presets { padding: 4px 14px 10px; }
   .rhythm-foot { padding: 10px 14px 14px; }
-  .rgrid { --label: 44px; --group-gap: 3px; gap: 4px 2px; }
+  .rgrid { --label: 66px; --group-gap: 3px; gap: 4px 2px; }
   .rlabel { font-size: 0.72rem; }
   .cell { height: 32px; border-radius: 6px; }
 }
