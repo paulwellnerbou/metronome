@@ -83,11 +83,17 @@ function pip(ctx, dest, time, freq, peak, hold = 0.04) {
   osc.stop(time + EDGE * 2 + hold + STOP_TAIL);
 }
 
-// Woodblock pair: the low block is the "toc", the high one the "tic".
+// Three woodblocks: the low one is the "toc", the high one the "tic", and the
+// "tac" in the middle starts a group.
 function toc(ctx, dest, time, level) {
   tone(ctx, dest, time, { freq: 920, peak: 0.8 * level, decay: 0.075 });
   tone(ctx, dest, time, { freq: 1390, peak: 0.3 * level, decay: 0.04 });
   burst(ctx, dest, time, { filter: 'bandpass', freq: 2100, q: 1.2, peak: 0.45 * level, decay: 0.012 });
+}
+function tac(ctx, dest, time, level) {
+  tone(ctx, dest, time, { freq: 1300, peak: 0.75 * level, decay: 0.055 });
+  tone(ctx, dest, time, { freq: 1965, peak: 0.26 * level, decay: 0.03 });
+  burst(ctx, dest, time, { filter: 'bandpass', freq: 3000, q: 1.2, peak: 0.37 * level, decay: 0.01 });
 }
 function tic(ctx, dest, time, level) {
   tone(ctx, dest, time, { freq: 1850, peak: 0.7 * level, decay: 0.04 });
@@ -264,12 +270,16 @@ function kitHits(ctx, dest, time, step) {
 // The off-beat eighths sit under the beats, never level with them.
 const OFFBEAT = 0.4;
 
+// The start of a later group has a sound of its own, between the one's and the other beats'.
+const startsGroup = (step) => step.role === 'a' && step.grouped;
+
 const VOICES = {
   click(ctx, dest, time, step) {
     if (step.offbeat) tic(ctx, dest, time, OFFBEAT);
     else if (step.role === 'A') toc(ctx, dest, time, 0.97);
     // where the groups are heard, their starts are the pulse you count along to
-    else tic(ctx, dest, time, step.role === 'a' && step.grouped ? 1 : 0.8);
+    else if (startsGroup(step)) tac(ctx, dest, time, 0.92);
+    else tic(ctx, dest, time, 0.8);
   },
 
   drums(ctx, dest, time, step) {
@@ -309,13 +319,15 @@ const VOICES = {
   claves(ctx, dest, time, step) {
     if (step.offbeat) clave(ctx, dest, time, 2480, OFFBEAT * 0.8);
     else if (step.role === 'A') clave(ctx, dest, time, 1900, 1);
-    else clave(ctx, dest, time, 2480, step.role === 'a' && step.grouped ? 0.8 : 0.65);
+    else if (startsGroup(step)) clave(ctx, dest, time, 2170, 0.82);
+    else clave(ctx, dest, time, 2480, 0.65);
   },
 
   beep(ctx, dest, time, step) {
     if (step.offbeat) pip(ctx, dest, time, 1760, 0.16);
     else if (step.role === 'A') pip(ctx, dest, time, 880, 0.72, 0.06);
-    else pip(ctx, dest, time, 1760, step.role === 'a' && step.grouped ? 0.46 : 0.36);
+    else if (startsGroup(step)) pip(ctx, dest, time, 1320, 0.52, 0.05);
+    else pip(ctx, dest, time, 1760, 0.36);
   },
 };
 
