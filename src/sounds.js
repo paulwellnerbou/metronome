@@ -268,15 +268,15 @@ const VOICES = {
   click(ctx, dest, time, step) {
     if (step.offbeat) tic(ctx, dest, time, OFFBEAT);
     else if (step.role === 'A') toc(ctx, dest, time, 0.97);
-    // in an eighth-note meter the group starts are the pulse you count along to
-    else tic(ctx, dest, time, step.role === 'a' && step.unit === 8 ? 1 : 0.8);
+    // where the groups are heard, their starts are the pulse you count along to
+    else tic(ctx, dest, time, step.role === 'a' && step.grouped ? 1 : 0.8);
   },
 
   drums(ctx, dest, time, step) {
     if (step.hits !== undefined) { kitHits(ctx, dest, time, step); return; }
     // The shaker in the hi-hat's place, but at its own levels: the drums don't
     // mask it, so it is not kept down under them; the beat leads the eighths.
-    const weak = step.offbeat || (step.unit === 8 && step.role === '.');
+    const weak = step.offbeat || (step.grouped && step.role === '.');
     const eighth = (level) => (step.shaker
       ? { [step.backstroke ? 'shakerBack' : 'shaker']: weak ? 0.75 : 1 }
       : { hat: level });
@@ -284,8 +284,8 @@ const VOICES = {
     if (step.offbeat) { play(eighth(0.7)); return; }
     // The kick is the one, and only the one: a second kick inside the bar
     // (beat 3 of 4/4) makes the bar sound half as long as it is.
-    if (step.unit === 8) {
-      // Eighth-note meters: the snare answers from each later group and the
+    if (step.grouped) {
+      // Eighth-note meters and custom ones: the snare answers from each later group and the
       // hi-hat carries every eighth, so 6/8 and 12/8 come out as the shuffle
       // they are instead of a snare on every weak eighth.
       play({
@@ -309,17 +309,17 @@ const VOICES = {
   claves(ctx, dest, time, step) {
     if (step.offbeat) clave(ctx, dest, time, 2480, OFFBEAT * 0.8);
     else if (step.role === 'A') clave(ctx, dest, time, 1900, 1);
-    else clave(ctx, dest, time, 2480, step.role === 'a' && step.unit === 8 ? 0.8 : 0.65);
+    else clave(ctx, dest, time, 2480, step.role === 'a' && step.grouped ? 0.8 : 0.65);
   },
 
   beep(ctx, dest, time, step) {
     if (step.offbeat) pip(ctx, dest, time, 1760, 0.16);
     else if (step.role === 'A') pip(ctx, dest, time, 880, 0.72, 0.06);
-    else pip(ctx, dest, time, 1760, step.role === 'a' && step.unit === 8 ? 0.46 : 0.36);
+    else pip(ctx, dest, time, 1760, step.role === 'a' && step.grouped ? 0.46 : 0.36);
   },
 };
 
-// step: { sound, role, group, offbeat, unit, eighths, shaker, electronic, hits?, backstroke? }
+// step: { sound, role, group, offbeat, grouped, eighths, shaker, electronic, hits?, backstroke? }
 export function playStep(ctx, dest, time, step) {
   (VOICES[step.sound] || VOICES.click)(ctx, dest, time, step);
 }

@@ -4,6 +4,8 @@
 export const TEMPO_MIN = 30;
 export const TEMPO_MAX = 300;
 export const BARS_MAX = 32;
+export const BEATS_MIN = 2;
+export const BEATS_MAX = 16;
 
 // One character per beat: 'A' the downbeat, 'a' the start of a later group,
 // '.' the beats in between. The odd meters take their most common grouping.
@@ -24,11 +26,38 @@ const PATTERNS = {
 
 export const SIGNATURES = Object.entries(PATTERNS).map(([id, pattern]) => {
   const [beats, unit] = id.split('/').map(Number);
-  return { id, beats, unit, pattern };
+  return { id, label: id, beats, unit, pattern, custom: false };
 });
 
+// How many beats each group of a pattern has: 'A..a.' is [3, 2].
+export const groupsOf = (pattern) => pattern.split(/(?=[Aa])/).map((group) => group.length);
+
+export const customId = (pattern, unit) => `${pattern.length}/${unit}:${groupsOf(pattern).join('+')}`;
+
+// A signature of the player's own. Without groups, as someone may type it into a link, it is a single one.
+function customSignature(id) {
+  const [, beatCount, unitText, , list] = /^(\d{1,2})\/([48])(:(\d{1,2}(?:\+\d{1,2})*))?$/.exec(id) ?? [];
+  const [beats, unit] = [Number(beatCount), Number(unitText)];
+  if (!(beats >= BEATS_MIN && beats <= BEATS_MAX)) return undefined;
+  const groups = list ? list.split('+').map(Number) : [beats];
+  if (groups.includes(0) || groups.reduce((sum, n) => sum + n, 0) !== beats) return undefined;
+  const pattern = groups.map((n, i) => (i ? 'a' : 'A') + '.'.repeat(n - 1)).join('');
+  // Over quarters, the fixed ones don't accent their groups, so there the same groups still sound different.
+  return SIGNATURES.find((s) => unit === 8 && s.unit === 8 && s.pattern === pattern)
+    ?? { id: customId(pattern, unit), label: `${beats}/${unit}`, beats, unit, pattern, custom: true };
+}
+
 export function signature(id) {
-  return SIGNATURES.find((s) => s.id === id) || SIGNATURES.find((s) => s.id === '4/4');
+  const text = String(id);
+  const plain = text.split(':')[0];
+  return SIGNATURES.find((s) => s.id === text) ?? customSignature(text)
+    ?? (plain === text ? SIGNATURES.find((s) => s.id === '4/4') : signature(plain));
+}
+
+// '7/8', and for a custom one '7/8 (3+2+2)'.
+export function describe(sig) {
+  const groups = groupsOf(sig.pattern);
+  return sig.custom && groups.length > 1 ? `${sig.label} (${groups.join('+')})` : sig.label;
 }
 
 // Per beat: its role and which group of the bar it belongs to (0-based).
@@ -39,6 +68,9 @@ export function beatRoles(sig) {
     return { role, group };
   });
 }
+
+// Whether the start of a group is louder than the beats in between.
+export const accentsGroups = (sig) => sig.unit === 8 || sig.custom;
 
 // The tempo counts the signature's own unit, so eighth-note subdivisions only
 // exist where that unit is the quarter.

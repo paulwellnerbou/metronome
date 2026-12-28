@@ -2,7 +2,7 @@
 // over the whole phrase. Pure; the engine reads it step by step, the app edits
 // it, and links carry it as text.
 
-import { BARS_MAX } from './meter.js';
+import { BARS_MAX, accentsGroups } from './meter.js';
 
 // Bit i of a slot is INSTRUMENTS[i].
 export const INSTRUMENTS = [
@@ -43,7 +43,8 @@ export function defaultGroove(sig, eighths, bars, shaker = false) {
       return;
     }
     const hat = eighths ? fill : 0;
-    bar.push((role === 'A' ? KICK : SNARE) | hat, hat);
+    if (accentsGroups(sig)) bar.push(fill | (role === 'A' ? KICK : role === 'a' ? SNARE : 0), hat);
+    else bar.push((role === 'A' ? KICK : SNARE) | hat, hat);
   });
   return resize(bar, bars * bar.length);
 }
@@ -150,7 +151,7 @@ export const PRESETS = [
     kick: 'x-----x-----', snare: '---x-----x--', hat: 'x-xx-xx-xx-x' },
 ];
 
-export const presetsFor = (sig) => PRESETS.filter((p) => p.sig === sig.id);
+export const presetsFor = (sig) => PRESETS.filter((p) => p.sig === sig.label);
 export const presetBars = (preset) => preset.kick.split('|').length;
 
 export function presetGroove(preset, sig, bars) {

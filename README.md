@@ -1,13 +1,13 @@
 # Metronome & speed trainer
 
-A single-page metronome that runs in the browser and installs as an app: click, drum kit, claves or beep in twelve time signatures, a display that counts the bars of a phrase, and a speed trainer that raises the tempo phrase by phrase.
+A single-page metronome that runs in the browser and installs as an app: click, drum kit, claves or beep in twelve time signatures and custom ones, a display that counts the bars of a phrase, and a speed trainer that raises the tempo phrase by phrase.
 
 Live at [metronome.wbou.de](https://metronome.wbou.de/).
 
 ## Features
 
 - **Tempo** from 30 to 300 BPM: slider, ±1 buttons (hold to run), type it into the dial, or tap it.
-- **Time signatures**: 2/4 to 7/4 and 3/8 to 12/8. The tempo counts the signature's own beat, so 6/8 at 180 ticks six eighths at 180. The odd meters are grouped the usual way (5 = 3+2, 7 = 2+2+3), and the beat display shows the groups.
+- **Time signatures**: 2/4 to 7/4 and 3/8 to 12/8. The tempo counts the signature's own beat, so 6/8 at 180 ticks six eighths at 180. The odd meters are grouped the usual way (5 = 3+2, 7 = 2+2+3), and the beat display shows the groups. A link can bring any other, from 2 to 16 quarters or eighths, with its groups: `?sig=7/8&groups=3.2.2`.
 - **Sounds**, all marking the first beat with their low voice:
   - *Click* — a woodblock pair, toc-tic-tic-tic.
   - *Drums* — kick on the one and only there, snare on every other beat; the eighths in between go on the hi-hat or the shaker, or are left out. In the eighth-note meters the hi-hat or shaker carries every eighth and the snare answers from each later group, so 6/8 and 12/8 come out as the shuffle they are. A *custom rhythm* replaces all that with a grid of your own: kick, snare, hi-hat, clave, shaker and cross-stick on any eighth of the phrase, shared along with the rest in the page's link. Its pattern menu starts one from a familiar groove: rock, punk polka, the claves, bossa nova, son, reggae one drop, a 12/8 shuffle, and a few songs such as *Set Fire to the Rain*. The shaker plays the way a hand moves it, away on the beat and back on the *and*, and with swing the back stroke swings with it.

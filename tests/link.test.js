@@ -14,6 +14,14 @@ test('a link round-trips the exercise and nothing personal', () => {
   assert.deepEqual(readLink(link), exercise);
 });
 
+test('the groups of a custom signature travel beside it', () => {
+  const link = writeLink({ ...setup, sig: '7/8:3+2+2' });
+  assert.ok(link.includes('sig=7/8&groups=3.2.2&'));
+  assert.equal(readLink(link).sig, '7/8:3+2+2');
+  assert.equal(readLink('?sig=7-8&groups=3+2+2').sig, '7/8:3+2+2');
+  assert.deepEqual(readLink('?groups=3.2.2'), {});
+});
+
 test('eighths travel on the hi-hat or the shaker', () => {
   const link = writeLink({ ...setup, shaker: true });
   assert.ok(link.includes('eighths=shaker'));

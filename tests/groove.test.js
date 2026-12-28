@@ -12,6 +12,9 @@ test('the default is what the kit plays on its own', () => {
   assert.deepEqual(defaultGroove(signature('4/4'), false, 1), [K, 0, S, 0, S, 0, S, 0]);
   assert.deepEqual(defaultGroove(signature('6/8'), false, 1), [K | H, H, H, S | H, H, H]);
   assert.equal(defaultGroove(signature('3/4'), true, 4).length, 4 * 6);
+  // a custom signature is heard by its groups, over quarters too
+  assert.deepEqual(defaultGroove(signature('5/4:2+3'), false, 1), [K | H, 0, H, 0, S | H, 0, H, 0, H, 0]);
+  assert.deepEqual(defaultGroove(signature('7/8:3+2+2'), false, 1), [K | H, H, H, S | H, H, S | H, H]);
   assert.deepEqual(defaultGroove(signature('4/4'), true, 1, true).slice(0, 2), [K | SH, SH]);
   assert.deepEqual(defaultGroove(signature('4/4'), false, 1, true).slice(0, 2), [K, 0]);
 });

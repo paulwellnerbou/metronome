@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SIGNATURES, beatRoles, clampTempo, firstPos, nextPos, phraseSpan, resubdivide, signature,
+  SIGNATURES, accentsGroups, beatRoles, clampTempo, describe, firstPos, nextPos, phraseSpan, resubdivide, signature,
   stepSeconds, subsFor, tempoMarking, trainerPlan, trainerProgress, trainerTempo,
 } from '../src/meter.js';
 
@@ -28,6 +28,33 @@ test('every signature has one role per beat and starts on the downbeat', () => {
 test('an unknown signature falls back to 4/4', () => {
   assert.equal(signature('13/16').id, '4/4');
   assert.equal(signature(undefined).id, '4/4');
+});
+
+test('a custom signature carries its groups', () => {
+  const sig = signature('7/8:3+2+2');
+  assert.deepEqual(sig, { id: '7/8:3+2+2', label: '7/8', beats: 7, unit: 8, pattern: 'A..a.a.', custom: true });
+  assert.equal(describe(sig), '7/8 (3+2+2)');
+  assert.equal(describe(signature('7/8')), '7/8');
+  // without groups, all beats are one
+  assert.equal(signature('11/8').id, '11/8:11');
+  assert.equal(describe(signature('11/8')), '11/8');
+  assert.equal(signature('2/4:1+1').pattern, 'Aa');
+});
+
+test('a custom signature that sounds like a fixed one is that one', () => {
+  assert.equal(signature('7/8:2+2+3'), signature('7/8'));
+  // over quarters only the custom ones accent their groups
+  assert.equal(signature('5/4:3+2').custom, true);
+  assert.equal(accentsGroups(signature('5/4:3+2')), true);
+  assert.equal(accentsGroups(signature('5/4')), false);
+  assert.equal(accentsGroups(signature('6/8')), true);
+});
+
+test('groups that do not add up are left out, and beats out of range fall back', () => {
+  for (const groups of ['3+2', '7+0', '', '3+2+2+1', 'x']) assert.equal(signature(`7/8:${groups}`).id, '7/8', groups);
+  assert.equal(signature('11/8:3+3').id, '11/8:11');
+  assert.equal(signature('16/8:8+8').beats, 16);
+  for (const id of ['1/4', '17/8', '0/4', '5/2:3+2', '99/9']) assert.equal(signature(id).id, '4/4', id);
 });
 
 test('beat roles number the groups', () => {

@@ -4,7 +4,7 @@
 
 import {
   BARS_MAX, SIGNATURES, TEMPO_MAX, TEMPO_MIN,
-  beatRoles, clampTempo, signature, subsFor, tempoMarking, trainerPlan, trainerProgress, trainerTempo,
+  beatRoles, clampTempo, describe, signature, subsFor, tempoMarking, trainerPlan, trainerProgress, trainerTempo,
 } from './meter.js';
 import { SOUNDS } from './sounds.js';
 import { createEngine } from './engine.js';
@@ -150,11 +150,12 @@ function buildBeats() {
   const sig = signature(state.sig);
   // 2+2 is how everyone hears 4/4 anyway; only show the grouping where it
   // tells you something
-  const grouped = sig.unit === 8 || sig.beats > 4;
+  const grouped = sig.custom || sig.unit === 8 || sig.beats > 4;
   $('beats').innerHTML = beatRoles(sig).map(({ role }, i) =>
     `<span class="beat${role === 'A' ? ' down' : ''}${grouped && role === 'a' ? ' group-start' : ''}">${i + 1}</span>`).join('');
   beatEls = [...$('beats').children];
-  $('beats').dataset.count = sig.beats;
+  $('beats').classList.toggle('many', sig.beats > 8);
+  $('beats').classList.toggle('crowded', sig.beats > 12);
 }
 
 // `climb`: how far the trainer's whole run has come, 0..1.
@@ -636,7 +637,7 @@ function buildRhythm() {
   const first = host.querySelector('.cell');
   if (first) first.tabIndex = 0;
   nowSlot = -1;
-  $('rhythm-meta').textContent = `${sig.id} · ${state.bars} ${state.bars === 1 ? 'bar' : 'bars'} · ${per === 2 ? 'eighths' : 'one cell per beat'}`;
+  $('rhythm-meta').textContent = `${describe(sig)} · ${state.bars} ${state.bars === 1 ? 'bar' : 'bars'} · ${per === 2 ? 'eighths' : 'one cell per beat'}`;
   const presets = presetsFor(sig);
   $('rhythm-presets').hidden = !presets.length;
   $('rhythm-preset').innerHTML = '<option value="">Choose a pattern…</option>' +
@@ -1067,7 +1068,8 @@ function initUpdates() {
 const setupShareTitle = () => (state.trainer ? 'Share trainer settings' : 'Share settings');
 
 function shareText() {
-  const { tempo, sig, bars, step, target } = state;
+  const { tempo, bars, step, target } = state;
+  const sig = describe(signature(state.sig));
   const rhythm = rhythmOn() ? ', with my own drum rhythm' : '';
   return state.trainer
     ? `Speed trainer in ${sig}: ${tempo} → ${target} BPM, +${step} every ${bars} ${bars === 1 ? 'bar' : 'bars'}${rhythm}`
@@ -1131,7 +1133,10 @@ function init() {
   if (state.groove !== null || state.rhythm) state.groove = encodeGroove(cells, signature(state.sig));
   initRhythm();
 
-  initChips($('sigs'), SIGNATURES.map(({ id }) => ({ id, label: id })), 'sig', () => {
+  // a custom one comes from a link; it stays on offer for as long as the page is open
+  const current = signature(state.sig);
+  const offered = current.custom ? [...SIGNATURES, current] : SIGNATURES;
+  initChips($('sigs'), offered.map((sig) => ({ id: sig.id, label: describe(sig) })), 'sig', () => {
     // a new meter is a new grid; nothing of the old one maps onto it
     resetRhythm();
     save();

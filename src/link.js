@@ -29,6 +29,9 @@ export function readLink(search) {
   // "6-8" for anyone typing a link by hand, where a slash looks like a path
   const sig = q.get('sig');
   if (sig) out.sig = sig.replace('-', '/');
+  // Apart from the signature, so that whatever doesn't know them still reads 7/8.
+  const groups = q.get('groups');
+  if (out.sig && groups) out.sig += `:${groups.replace(/\D+/g, '+')}`;
   const sound = q.get('sound');
   if (sound) out.sound = sound;
   // a rhythm of one's own travels as its pattern; 0 is the kit playing its own
@@ -43,9 +46,11 @@ export function readLink(search) {
 // Every key spelled out, so the visitor's own settings can't leak into the
 // exercise; only an idle trainer's step and target are left out.
 export function writeLink(state) {
+  const [sig, groups] = state.sig.split(':');
   const q = new URLSearchParams({
     bpm: state.tempo,
-    sig: state.sig,
+    sig,
+    ...(groups ? { groups: groups.replace(/\+/g, '.') } : {}),
     sound: state.sound,
     eighths: state.eighths ? (state.shaker ? 'shaker' : 1) : 0,
     swing: state.swing ? 1 : 0,
