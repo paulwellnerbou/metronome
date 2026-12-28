@@ -4,7 +4,7 @@
 // as events so the display can light them up when they sound, not when they
 // were queued.
 
-import { beatRoles, firstPos, nextPos, phraseSpan, resubdivide, stepSeconds } from './meter.js';
+import { accentsGroups, beatRoles, firstPos, nextPos, phraseSpan, resubdivide, stepSeconds } from './meter.js';
 import { decodeSamples, fetchSamples, playStep } from './sounds.js';
 import { slotAt, slotsPerBeat } from './groove.js';
 
@@ -140,7 +140,7 @@ export function createEngine() {
         role: role.role,
         group: role.group,
         offbeat: pos.sub > 0,
-        unit: cfg.sig.unit,
+        grouped: accentsGroups(cfg.sig),
         eighths: cfg.subs > 1,
         shaker: cfg.shaker,
         hits: cfg.groove ? cfg.groove[slotAt(pos, cfg.sig)] : undefined,
@@ -204,7 +204,7 @@ export function createEngine() {
       master.gain.cancelScheduledValues(ctx.currentTime);
       master.gain.setValueAtTime(volume * HEADROOM, ctx.currentTime);
       playStep(ctx, master, ctx.currentTime + 0.01,
-        { sound: 'drums', role: '.', offbeat: false, unit: 4, electronic: cfg.electronic, hits });
+        { sound: 'drums', role: '.', offbeat: false, grouped: false, electronic: cfg.electronic, hits });
     },
 
     setVolume(v) {
